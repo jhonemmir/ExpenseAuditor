@@ -1,7 +1,19 @@
 version: '3.8'
 
 services:
-  # Base de Datos PostgreSQL
+  web:
+    build: .
+    container_name: expense_api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - .:/app  
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    environment:
+      - DATABASE_URL=postgresql://admin:password123@db/expense_audit
+
   db:
     image: postgres:15-alpine
     container_name: expense_db
@@ -16,7 +28,6 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
 
-  # Interfaz gráfica para ver la BD (Herramienta de productividad)
   adminer:
     image: adminer
     restart: always
@@ -25,7 +36,6 @@ services:
     depends_on:
       - db
 
-  # Cache y Cola de Mensajes (Redis) - Lo usaremos pronto para Celery
   redis:
     image: redis:alpine
     container_name: expense_redis
