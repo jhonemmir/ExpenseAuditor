@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  # Base de Datos PostgreSQL
+  db:
+    image: postgres:15-alpine
+    container_name: expense_db
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password123
+      POSTGRES_DB: expense_audit
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  # Interfaz gráfica para ver la BD (Herramienta de productividad)
+  adminer:
+    image: adminer
+    restart: always
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
+
+  # Cache y Cola de Mensajes (Redis) - Lo usaremos pronto para Celery
+  redis:
+    image: redis:alpine
+    container_name: expense_redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  postgres_data:
