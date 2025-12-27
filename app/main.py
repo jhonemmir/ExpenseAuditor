@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 from .database import get_db, engine
 from . import models, schemas, utils 
+from fastapi import BackgroundTasks #
+from . import ocr_service
 
 models.Base.metadata.create_all(bind=engine)
 
@@ -23,33 +25,25 @@ def health_check(db: Session = Depends(get_db)):
 
 @app.post("/expenses/", response_model=schemas.ExpenseResponse, status_code=201)
 async def upload_expense(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...), 
     db: Session = Depends(get_db)
 ):
-    """
-    Recibe una imagen de recibo, verifica si es duplicada y la guarda.
-    """
-    # 1. Leer el contenido del archivo para calcular el hash
     content = await file.read()
     image_hash = utils.calculate_image_hash(content)
     
-    # 2. Verificar duplicados (Lógica Senior: Detección de Fraude)
     existing_expense = db.query(models.Expense).filter(models.Expense.image_hash == image_hash).first()
     if existing_expense:
-        # Si el hash existe, devolvemos error 409 (Conflict)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Este recibo ya fue subido anteriormente (ID: {existing_expense.id}). Fraude potencial detectado."
+            detail=f"Duplicado detectado (ID: {existing_expense.id})."
         )
 
-    # 3. Si es nuevo, guardamos el archivo en disco
     await file.seek(0)
-    
-    file_location = f"{UPLOAD_DIR}/{image_hash}.jpg" # Usamos el hash como nombre para evitar colisiones
+    file_location = f"{UPLOAD_DIR}/{image_hash}.jpg"
     with open(file_location, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
-    # 4. Guardar registro en Base de Datos
     new_expense = models.Expense(
         image_path=file_location,
         image_hash=image_hash,
@@ -58,5 +52,12 @@ async def upload_expense(
     db.add(new_expense)
     db.commit()
     db.refresh(new_expense)
+
+    background_tasks.add_task(
+        ocr_service.process_receipt, 
+        new_expense.id, 
+        file_location, 
+        db
+    )
 
     return new_expense
