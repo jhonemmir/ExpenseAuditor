@@ -124,3 +124,13 @@ Este proyecto está diseñado para correr en cualquier entorno que soporte Docke
 ├── Dockerfile             # Receta de la imagen Python + Tesseract
 ├── docker-compose.yml     # Orquestación de servicios
 └── requirements.txt       # Dependencias
+
+---
+
+## 📂 Estructura del Proyecto
+
+Este proyecto es de uso libre para fines educativos y de portafolio.
+
+---
+
+¿Te interesa mi perfil? Contáctame en LinkedIn o escríbeme a jhonemmir@gmail.com.
