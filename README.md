@@ -127,7 +127,7 @@ Este proyecto está diseñado para correr en cualquier entorno que soporte Docke
 ```
 ---
 
-## 📂 Estructura del Proyecto
+## 📝 Licencia
 
 Este proyecto es de uso libre para fines educativos y de portafolio.
 
