@@ -27,10 +27,10 @@ class Expense(Base):
     # Datos Financieros
     extracted_merchant = Column(String, nullable=True)
     extracted_date = Column(Date, nullable=True)
-    original_amount = Column(DECIMAL(10, 2), nullable=True)
+    original_amount = Column(DECIMAL(20, 2), nullable=True) 
     original_currency = Column(String, default="COP")
-    exchange_rate = Column(DECIMAL(10, 4), default=1.0)
-    converted_amount_cop = Column(DECIMAL(10, 2), nullable=True)
+    exchange_rate = Column(DECIMAL(20, 4), default=1.0)
+    converted_amount_cop = Column(DECIMAL(20, 2), nullable=True) 
     
     # Auditoría
     confidence_score = Column(Float, nullable=True)
