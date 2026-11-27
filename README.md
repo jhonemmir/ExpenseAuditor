@@ -224,6 +224,7 @@ DATABASE_URL=postgresql://... alembic check
 │       └── 0001_initial.py # Baseline del esquema
 ├── alembic.ini
 ├── ruff.toml
+├── pytest.ini
 ├── /tests                  # Pytest: auth, cola, parsers, validación, reporte y migraciones
 ├── Dockerfile
 ├── docker-compose.yml
