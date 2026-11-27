@@ -9,3 +9,8 @@ pytesseract==0.3.10
 Pillow==10.2.0
 pandas==2.2.0
 openpyxl==3.1.2
+PyJWT==2.8.0
+bcrypt==4.1.2
+email-validator==2.1.0.post1
+arq==0.26.0
+alembic==1.13.1

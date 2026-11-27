@@ -1,0 +1,190 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.9"
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Install ruff
+        run: pip install ruff==0.6.9
+      - name: Ruff check
+        run: ruff check .
+      - name: Ruff format
+        run: ruff format --check .
+
+  test:
+    name: Tests (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Run tests
+        run: pytest -q
+
+  migrations:
+    name: Migrations (Alembic)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: expense_audit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d expense_audit"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/expense_audit
+      SECRET_KEY: ci-secret-key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Upgrade to head
+        run: alembic upgrade head
+      - name: Check models vs migrations
+        run: alembic check
+      - name: Downgrade to base
+        run: alembic downgrade base
+      - name: Upgrade again
+        run: alembic upgrade head
+      - name: Show current revision
+        run: alembic current
+
+  integration:
+    name: Integration (Postgres + Redis + OCR)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: expense_audit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d expense_audit"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/expense_audit
+      REDIS_URL: redis://localhost:6379/0
+      SECRET_KEY: ci-secret-key
+      QUEUE_ENABLED: "true"
+      SMOKE_BASE_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - name: Install Tesseract
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Apply migrations
+        run: alembic upgrade head
+      - name: Start API and worker
+        env:
+          UPLOAD_DIR: ${{ runner.temp }}/uploads
+          LOG_DIR: ${{ runner.temp }}/logs
+        run: |
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 \
+            > "$RUNNER_TEMP/uvicorn.log" 2>&1 &
+          nohup arq app.worker.WorkerSettings > "$RUNNER_TEMP/worker.log" 2>&1 &
+      - name: Wait for API
+        run: |
+          for _ in $(seq 1 60); do
+            if curl -fsS "$SMOKE_BASE_URL/health" > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "La API no respondió"
+          cat "$RUNNER_TEMP/uvicorn.log"
+          exit 1
+      - name: Smoke test
+        run: python scripts/smoke_test.py
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          echo "::group::uvicorn"
+          cat "$RUNNER_TEMP/uvicorn.log" || true
+          echo "::endgroup::"
+          echo "::group::worker"
+          cat "$RUNNER_TEMP/worker.log" || true
+          echo "::endgroup::"
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose
+        run: docker compose config --quiet
+      - name: Build image
+        run: docker build -t expense-auditor:ci .
+      - name: Import app
+        run: docker run --rm expense-auditor:ci python -c "import app.main; print('import ok')"

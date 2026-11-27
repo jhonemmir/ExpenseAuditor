@@ -1,0 +1,12 @@
+target-version = "py39"
+line-length = 100
+
+[lint]
+select = ["E", "F", "W", "I", "B", "C4", "UP", "SIM"]
+ignore = [
+    "B008", # FastAPI usa Depends()/File() como default
+    "E501", # el largo de línea lo controla ruff format
+]
+
+[lint.isort]
+known-first-party = ["app"]

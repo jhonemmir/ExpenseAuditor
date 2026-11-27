@@ -1,0 +1,16 @@
+.git
+.github
+.gitignore
+.env
+__pycache__/
+*.py[cod]
+*.log
+.pytest_cache/
+.venv/
+venv/
+uploads/
+logs/
+tests/
+scripts/
+README.md
+.ruff_cache/

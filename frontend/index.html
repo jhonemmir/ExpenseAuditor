@@ -23,85 +23,210 @@
             display: none;
         }
 
+        .field {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.5rem;
+            background: white;
+        }
+
+        .field:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
     </style>
 </head>
 
 <body class="bg-slate-50 text-slate-900 font-sans">
-    <div id="app" class="max-w-4xl mx-auto py-12 px-4" v-cloak>
+    <div id="app" class="max-w-5xl mx-auto py-10 px-4" v-cloak>
 
-        <header class="text-center mb-12 opacity-0 header-anim">
-            <h1 class="text-4xl font-bold text-slate-800">Auditoría de Gastos Inteligente</h1>
-            <p class="text-slate-500 mt-2">Sube tus recibos y deja que la IA haga el trabajo</p>
-        </header>
+        <div v-if="!authReady" class="text-center py-24 text-slate-400">
+            Cargando…
+        </div>
 
-        <div class="bg-white p-8 rounded-2xl shadow-sm mb-8 opacity-0 form-anim">
+        <!-- ================= LOGIN / REGISTRO ================= -->
+        <div v-else-if="!token" class="max-w-md mx-auto">
+            <header class="text-center mb-8 auth-anim opacity-0">
+                <div class="text-5xl mb-3">🧾</div>
+                <h1 class="text-3xl font-bold text-slate-800">Auditoría de Gastos</h1>
+                <p class="text-slate-500 mt-2">Inicia sesión para auditar tus recibos</p>
+            </header>
 
-            <div class="mb-6">
-                <label class="block text-slate-700 text-sm font-bold mb-2">Moneda de la Factura:</label>
-                <select v-model="currency"
-                    class="w-full p-3 border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-blue-500">
-                    <option value="COP">🇨🇴 Peso Colombiano (COP)</option>
-                    <option value="USD">🇺🇸 Dólar Americano (USD)</option>
-                    <option value="EUR">🇪🇺 Euro (EUR)</option>
-                </select>
-            </div>
+            <div class="bg-white p-8 rounded-2xl shadow-sm auth-anim opacity-0">
+                <div class="flex mb-6 bg-slate-100 p-1 rounded-lg">
+                    <button type="button" @click="switchAuth('login')"
+                        :class="['flex-1 py-2 rounded-md text-sm font-semibold transition',
+                                authMode === 'login' ? 'bg-white shadow text-slate-800' : 'text-slate-500']">
+                        Iniciar sesión
+                    </button>
+                    <button type="button" @click="switchAuth('register')"
+                        :class="['flex-1 py-2 rounded-md text-sm font-semibold transition',
+                                authMode === 'register' ? 'bg-white shadow text-slate-800' : 'text-slate-500']">
+                        Crear cuenta
+                    </button>
+                </div>
 
-            <div @dragover.prevent="active = true" @dragleave.prevent="active = false" @drop.prevent="onDrop"
-                :class="['drop-zone p-12 rounded-xl text-center cursor-pointer', active ? 'active' : '']"
-                @click="$refs.fileInput.click()">
-                <input type="file" ref="fileInput" class="hidden" @change="onFileSelect" accept="image/*">
-                <div class="text-5xl mb-4">📄</div>
-                <p class="text-lg font-medium">Arrastra tu recibo aquí o haz clic para buscar</p>
-                <p class="text-sm text-slate-400 mt-1">Soporta JPG, PNG (Max 5MB)</p>
-            </div>
+                <form @submit.prevent="submitAuth" class="space-y-4">
+                    <div v-if="authMode === 'register'">
+                        <label for="full_name" class="block text-sm font-bold text-slate-700 mb-1">
+                            Nombre completo
+                        </label>
+                        <input id="full_name" v-model.trim="authForm.full_name" type="text"
+                            maxlength="100" autocomplete="name" class="field" placeholder="Ana Pérez">
+                    </div>
 
-            <div v-if="uploading" class="mt-4 p-4 bg-blue-50 text-blue-700 rounded-lg animate-pulse">
-                Procesando imagen y detectando fraude...
+                    <div>
+                        <label for="email" class="block text-sm font-bold text-slate-700 mb-1">
+                            Email
+                        </label>
+                        <input id="email" v-model.trim="authForm.email" type="email" required
+                            autocomplete="email" class="field" placeholder="ana@empresa.com">
+                    </div>
+
+                    <div>
+                        <label for="password" class="block text-sm font-bold text-slate-700 mb-1">
+                            Contraseña
+                        </label>
+                        <input id="password" v-model="authForm.password" type="password" required
+                            :minlength="authMode === 'register' ? 8 : null"
+                            :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'"
+                            class="field" placeholder="••••••••">
+                        <p v-if="authMode === 'register'" class="text-xs text-slate-400 mt-1">
+                            Mínimo 8 caracteres.
+                        </p>
+                    </div>
+
+                    <div v-if="authError" class="p-3 bg-red-50 text-red-700 rounded-lg text-sm">
+                        ⚠️ {{ authError }}
+                    </div>
+
+                    <button type="submit" :disabled="authLoading"
+                        class="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold py-3 rounded-lg transition">
+                        {{ authLoading ? 'Procesando…' : (authMode === 'login' ? 'Entrar' : 'Crear cuenta') }}
+                    </button>
+                </form>
+
+                <p class="text-xs text-slate-400 mt-6 text-center">
+                    El primer usuario registrado obtiene rol <strong>admin</strong>.
+                </p>
             </div>
         </div>
 
-        <div class="flex justify-between items-center mb-4 opacity-0 list-anim">
-            <h2 class="text-xl font-bold text-slate-700">Historial de Auditoría</h2>
+        <!-- ================= APLICACIÓN ================= -->
+        <div v-else>
+            <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 header-anim opacity-0">
+                <div>
+                    <h1 class="text-3xl font-bold text-slate-800">Auditoría de Gastos Inteligente</h1>
+                    <p class="text-slate-500 text-sm mt-1 flex items-center gap-2">
+                        <span>{{ user && (user.full_name || user.email) }}</span>
+                        <span :class="['px-2 py-0.5 rounded text-xs font-bold uppercase', roleBadgeClass()]">
+                            {{ user ? user.role : '' }}
+                        </span>
+                    </p>
+                </div>
+                <button @click="logout"
+                    class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 px-4 rounded-lg transition">
+                    Cerrar sesión
+                </button>
+            </header>
 
-            <button @click="downloadReport"
-                class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded inline-flex items-center transition">
-                <span class="mr-2">📊</span>
-                Descargar Excel
-            </button>
-        </div>
+            <div class="bg-white p-8 rounded-2xl shadow-sm mb-8 form-anim opacity-0">
+                <div class="mb-6">
+                    <label class="block text-slate-700 text-sm font-bold mb-2">Moneda de la Factura:</label>
+                    <select v-model="currency"
+                        class="w-full p-3 border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-blue-500">
+                        <option value="COP">🇨🇴 Peso Colombiano (COP)</option>
+                        <option value="USD">🇺🇸 Dólar Americano (USD)</option>
+                        <option value="EUR">🇪🇺 Euro (EUR)</option>
+                    </select>
+                </div>
 
-        <div class="bg-white rounded-2xl shadow-sm overflow-hidden opacity-0 list-anim">
-            <table class="w-full text-left">
-                <thead class="bg-slate-800 text-white">
-                    <tr>
-                        <th class="p-4">ID</th>
-                        <th class="p-4">Comercio</th>
-                        <th class="p-4">Monto (Original)</th>
-                        <th class="p-4">Monto (COP)</th>
-                        <th class="p-4">Estado</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr v-for="exp in expenses" :key="exp.id"
-                        class="border-b border-slate-100 hover:bg-slate-50 transition">
-                        <td class="p-4 font-mono text-xs">#{{ exp.id }}</td>
-                        <td class="p-4 font-semibold">{{ exp.extracted_merchant || 'Procesando...' }}</td>
-                        <td class="p-4 text-slate-600">{{ exp.original_amount }} {{ exp.original_currency }}</td>
-                        <td class="p-4 font-bold text-blue-600">
-                            {{ exp.converted_amount_cop ? '$ ' + exp.converted_amount_cop.toLocaleString() : '---' }}
-                        </td>
-                        <td class="p-4">
-                            <span :class="['px-2 py-1 rounded text-xs font-bold uppercase', statusClass(exp.status)]">
-                                {{ exp.status }}
-                            </span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                <div @dragover.prevent="active = true" @dragleave.prevent="active = false" @drop.prevent="onDrop"
+                    :class="['drop-zone p-12 rounded-xl text-center cursor-pointer', active ? 'active' : '']"
+                    @click="$refs.fileInput.click()">
+                    <input type="file" ref="fileInput" class="hidden" @change="onFileSelect"
+                        accept="image/jpeg,image/png,image/webp">
+                    <div class="text-5xl mb-4">📄</div>
+                    <p class="text-lg font-medium">Arrastra tu recibo aquí o haz clic para buscar</p>
+                    <p class="text-sm text-slate-400 mt-1">Soporta JPG, PNG y WebP (máx. 5 MB)</p>
+                </div>
+
+                <div v-if="uploading" class="mt-4 p-4 bg-blue-50 text-blue-700 rounded-lg animate-pulse">
+                    Procesando imagen y detectando fraude...
+                </div>
+
+                <div v-if="errorMessage" class="mt-4 p-4 bg-red-50 text-red-700 rounded-lg">
+                    ⚠️ {{ errorMessage }}
+                </div>
+
+                <p v-if="isAdmin" class="text-xs text-slate-400 mt-4">
+                    Como administrador ves los gastos de todos los usuarios.
+                </p>
+            </div>
+
+            <div class="flex justify-between items-center mb-4 list-anim opacity-0">
+                <h2 class="text-xl font-bold text-slate-700">Historial de Auditoría</h2>
+
+                <button @click="downloadReport"
+                    class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg inline-flex items-center transition">
+                    <span class="mr-2">📊</span>
+                    Descargar Excel
+                </button>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm overflow-x-auto list-anim opacity-0">
+                <table class="w-full text-left">
+                    <thead class="bg-slate-800 text-white">
+                        <tr>
+                            <th class="p-4">ID</th>
+                            <th v-if="isAdmin" class="p-4">Usuario</th>
+                            <th class="p-4">Comercio</th>
+                            <th class="p-4">Monto (Original)</th>
+                            <th class="p-4">Monto (COP)</th>
+                            <th class="p-4">Confianza</th>
+                            <th class="p-4">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="exp in expenses" :key="exp.id"
+                            class="border-b border-slate-100 hover:bg-slate-50 transition">
+                            <td class="p-4 font-mono text-xs">#{{ exp.id }}</td>
+                            <td v-if="isAdmin" class="p-4 text-sm text-slate-600">
+                                {{ exp.owner_email || '—' }}
+                            </td>
+                            <td class="p-4 font-semibold" :title="exp.rejection_reason || ''">
+                                {{ exp.extracted_merchant || 'Procesando...' }}
+                            </td>
+                            <td class="p-4 text-slate-600">
+                                {{ exp.original_amount ? formatMoney(exp.original_amount) : '---' }}
+                                {{ exp.original_currency }}
+                            </td>
+                            <td class="p-4 font-bold text-blue-600">
+                                {{ exp.converted_amount_cop ? '$ ' + formatMoney(exp.converted_amount_cop) : '---' }}
+                            </td>
+                            <td class="p-4 text-slate-500 text-sm">
+                                {{ exp.confidence_score ? Math.round(exp.confidence_score * 100) + '%' : '---' }}
+                            </td>
+                            <td class="p-4">
+                                <span :class="['px-2 py-1 rounded text-xs font-bold uppercase', statusClass(exp.status)]">
+                                    {{ exp.status }}
+                                </span>
+                            </td>
+                        </tr>
+                        <tr v-if="expenses.length === 0">
+                            <td :colspan="isAdmin ? 7 : 6" class="p-8 text-center text-slate-400">
+                                Todavía no hay gastos registrados.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 
-    <script src="./script.js"></script>
+    <script src="/frontend/script.js"></script>
 </body>
 
 </html>

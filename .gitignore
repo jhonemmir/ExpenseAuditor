@@ -1,8 +1,20 @@
-# .gitignore
+# Python
 __pycache__/
 *.pyc
-.env
+.pytest_cache/
+.venv/
 venv/
 .idea/
 .vscode/
-__init__.py
+
+# Variables de entorno (nunca comitear credenciales)
+.env
+
+# Datos de usuario y logs locales
+uploads/
+logs/*
+!logs/.gitkeep
+
+# Sistema
+.DS_Store
+.ruff_cache/
