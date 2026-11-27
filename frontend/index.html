@@ -4,225 +4,673 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Auditoría IA | Jhon Dev</title>
+    <meta name="theme-color" content="#020617">
+    <meta name="description" content="ExpenseAuditor: auditoría de gastos con OCR, detección de duplicados y reportes ejecutivos.">
+    <title>ExpenseAuditor | Jhon Dev</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
-    <style>
-        .drop-zone {
-            border: 2px dashed #cbd5e1;
-            transition: all 0.3s ease;
-        }
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Fira Sans"', "ui-sans-serif", "system-ui", "sans-serif"],
+                        mono: ['"Fira Code"', "ui-monospace", "SFMono-Regular", "monospace"],
+                    },
+                },
+            },
+        };
+    </script>
 
-        .drop-zone.active {
-            border-color: #3b82f6;
-            background-color: #eff6ff;
-        }
-
-        [v-cloak] {
-            display: none;
-        }
-
-        .field {
-            width: 100%;
-            padding: 0.75rem;
-            border: 1px solid #cbd5e1;
-            border-radius: 0.5rem;
-            background: white;
-        }
-
-        .field:focus {
-            outline: none;
-            border-color: #3b82f6;
-            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-        }
-    </style>
+    <link rel="stylesheet" href="/frontend/styles.css">
 </head>
 
-<body class="bg-slate-50 text-slate-900 font-sans">
-    <div id="app" class="max-w-5xl mx-auto py-10 px-4" v-cloak>
+<body class="min-h-screen bg-[var(--color-background)] font-sans text-[var(--color-foreground)] antialiased">
+    <div class="bg-grid pointer-events-none fixed inset-0 z-0" aria-hidden="true"></div>
+    <div class="bg-glow pointer-events-none fixed inset-0 z-0" aria-hidden="true"></div>
 
-        <div v-if="!authReady" class="text-center py-24 text-slate-400">
-            Cargando…
+    <noscript>
+        <div class="relative z-10 mx-auto mt-10 max-w-lg rounded-2xl border border-red-400/20 bg-red-400/10 p-6 text-sm text-red-100">
+            Esta interfaz necesita JavaScript para funcionar.
         </div>
+    </noscript>
+
+    <div id="app" v-cloak class="relative z-10">
+        <a class="skip-link" :href="!authReady ? '#loading-view' : (token ? '#app-view' : '#auth-view')">Saltar al contenido</a>
+
+        <!-- ================= CARGA ================= -->
+        <main v-if="!authReady" id="loading-view" tabindex="-1" class="grid min-h-screen place-items-center px-4">
+            <div class="flex flex-col items-center gap-4 text-center">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M7 3h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2Z" />
+                        <path d="M9 8h6M9 12h6M9 16h3" />
+                    </svg>
+                </div>
+                <p class="kicker">Cargando consola</p>
+                <div class="spinner text-[var(--color-accent)]" role="status" aria-label="Cargando"></div>
+            </div>
+        </main>
 
         <!-- ================= LOGIN / REGISTRO ================= -->
-        <div v-else-if="!token" class="max-w-md mx-auto">
-            <header class="text-center mb-8 auth-anim opacity-0">
-                <div class="text-5xl mb-3">🧾</div>
-                <h1 class="text-3xl font-bold text-slate-800">Auditoría de Gastos</h1>
-                <p class="text-slate-500 mt-2">Inicia sesión para auditar tus recibos</p>
-            </header>
-
-            <div class="bg-white p-8 rounded-2xl shadow-sm auth-anim opacity-0">
-                <div class="flex mb-6 bg-slate-100 p-1 rounded-lg">
-                    <button type="button" @click="switchAuth('login')"
-                        :class="['flex-1 py-2 rounded-md text-sm font-semibold transition',
-                                authMode === 'login' ? 'bg-white shadow text-slate-800' : 'text-slate-500']">
-                        Iniciar sesión
-                    </button>
-                    <button type="button" @click="switchAuth('register')"
-                        :class="['flex-1 py-2 rounded-md text-sm font-semibold transition',
-                                authMode === 'register' ? 'bg-white shadow text-slate-800' : 'text-slate-500']">
-                        Crear cuenta
-                    </button>
+        <main v-else-if="!token" id="auth-view" tabindex="-1" class="min-h-screen lg:grid lg:grid-cols-[1.05fr_.95fr]">
+            <section class="relative hidden flex-col justify-between border-r border-white/5 px-10 py-12 lg:flex xl:px-16">
+                <div class="auth-anim">
+                    <a href="/" class="brand">
+                        <span class="brand-mark" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M7 3h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2Z" />
+                                <path d="M9 8h6M9 12h6M9 16h3" />
+                            </svg>
+                        </span>
+                        <span>
+                            <span class="brand-name">Expense<span>Auditor</span></span>
+                            <span class="brand-sub">Financial audit console</span>
+                        </span>
+                    </a>
                 </div>
 
-                <form @submit.prevent="submitAuth" class="space-y-4">
-                    <div v-if="authMode === 'register'">
-                        <label for="full_name" class="block text-sm font-bold text-slate-700 mb-1">
-                            Nombre completo
-                        </label>
-                        <input id="full_name" v-model.trim="authForm.full_name" type="text"
-                            maxlength="100" autocomplete="name" class="field" placeholder="Ana Pérez">
+                <div class="auth-anim max-w-xl">
+                    <p class="kicker">Auditoría de gastos · v1.0</p>
+                    <h1 class="display mt-5 text-5xl leading-[0.98] xl:text-6xl">
+                        Cada recibo,<br><span class="text-[var(--color-accent)]">bajo control.</span>
+                    </h1>
+                    <p class="mt-6 max-w-lg text-lg leading-relaxed text-slate-400">
+                        OCR contextual, detección de duplicados y reportes listos para contabilidad. Un pipeline completo
+                        para auditar gastos sin fricción.
+                    </p>
+
+                    <div class="mt-10 grid max-w-xl gap-3 sm:grid-cols-2">
+                        <div class="panel-soft flex items-start gap-3 p-4">
+                            <span class="mt-0.5 text-[var(--color-accent)]" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M4 7V5a2 2 0 0 1 2-2h2M16 3h2a2 2 0 0 1 2 2v2M20 17v2a2 2 0 0 1-2 2h-2M8 21H6a2 2 0 0 1-2-2v-2" />
+                                    <path d="M7 12h10M9 9h6M9 15h4" />
+                                </svg>
+                            </span>
+                            <span>
+                                <span class="block text-sm font-semibold text-slate-100">OCR contextual</span>
+                                <span class="mt-0.5 block font-mono text-[10px] uppercase tracking-wider text-slate-400">Tesseract spa+eng</span>
+                            </span>
+                        </div>
+
+                        <div class="panel-soft flex items-start gap-3 p-4">
+                            <span class="mt-0.5 text-[var(--color-accent)]" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 3 4.5 6v5.5c0 4.5 3.2 7.7 7.5 9.5 4.3-1.8 7.5-5 7.5-9.5V6L12 3Z" />
+                                    <path d="m9 12 2 2 4-4" />
+                                </svg>
+                            </span>
+                            <span>
+                                <span class="block text-sm font-semibold text-slate-100">Anti-duplicados</span>
+                                <span class="mt-0.5 block font-mono text-[10px] uppercase tracking-wider text-slate-400">SHA-256 + UNIQUE</span>
+                            </span>
+                        </div>
+
+                        <div class="panel-soft flex items-start gap-3 p-4">
+                            <span class="mt-0.5 text-[var(--color-accent)]" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <ellipse cx="12" cy="5" rx="8" ry="3" />
+                                    <path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+                                </svg>
+                            </span>
+                            <span>
+                                <span class="block text-sm font-semibold text-slate-100">Cola resiliente</span>
+                                <span class="mt-0.5 block font-mono text-[10px] uppercase tracking-wider text-slate-400">Redis + ARQ</span>
+                            </span>
+                        </div>
+
+                        <div class="panel-soft flex items-start gap-3 p-4">
+                            <span class="mt-0.5 text-[var(--color-accent)]" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Z" />
+                                    <path d="M14 2v6h6M8 13h8M8 17h5" />
+                                </svg>
+                            </span>
+                            <span>
+                                <span class="block text-sm font-semibold text-slate-100">Reporte ejecutivo</span>
+                                <span class="mt-0.5 block font-mono text-[10px] uppercase tracking-wider text-slate-400">Excel con Pandas</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="auth-anim flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-slate-400">
+                    <span class="font-mono">FastAPI</span>
+                    <span aria-hidden="true">·</span>
+                    <span class="font-mono">Vue 3</span>
+                    <span aria-hidden="true">·</span>
+                    <span class="font-mono">PostgreSQL</span>
+                    <span aria-hidden="true">·</span>
+                    <span class="font-mono">Docker</span>
+                </div>
+            </section>
+
+            <section class="flex min-h-screen items-center justify-center px-4 py-10 sm:px-8">
+                <div class="w-full max-w-md">
+                    <div class="auth-anim mb-8 flex justify-center lg:hidden">
+                        <a href="/" class="brand">
+                            <span class="brand-mark" aria-hidden="true">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M7 3h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2Z" />
+                                    <path d="M9 8h6M9 12h6M9 16h3" />
+                                </svg>
+                            </span>
+                            <span>
+                                <span class="brand-name">Expense<span>Auditor</span></span>
+                                <span class="brand-sub">Financial audit console</span>
+                            </span>
+                        </a>
                     </div>
 
-                    <div>
-                        <label for="email" class="block text-sm font-bold text-slate-700 mb-1">
-                            Email
-                        </label>
-                        <input id="email" v-model.trim="authForm.email" type="email" required
-                            autocomplete="email" class="field" placeholder="ana@empresa.com">
-                    </div>
+                    <div class="panel auth-anim p-6 sm:p-8">
+                        <div class="mb-7">
+                            <p class="kicker">Acceso seguro</p>
+                            <h2 class="mt-2 text-2xl font-semibold tracking-[-0.03em]">Entra al panel</h2>
+                            <p class="mt-2 text-sm leading-relaxed text-slate-400">
+                                Gestiona tus recibos, revisa auditorías y descarga reportes.
+                            </p>
+                        </div>
 
-                    <div>
-                        <label for="password" class="block text-sm font-bold text-slate-700 mb-1">
-                            Contraseña
-                        </label>
-                        <input id="password" v-model="authForm.password" type="password" required
-                            :minlength="authMode === 'register' ? 8 : null"
-                            :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'"
-                            class="field" placeholder="••••••••">
-                        <p v-if="authMode === 'register'" class="text-xs text-slate-400 mt-1">
-                            Mínimo 8 caracteres.
+                        <div class="auth-tabs" role="group" aria-label="Tipo de acceso">
+                            <button type="button" class="auth-tab"
+                                :aria-pressed="authMode === 'login'"
+                                @click="switchAuth('login')">
+                                Iniciar sesión
+                            </button>
+                            <button type="button" class="auth-tab"
+                                :aria-pressed="authMode === 'register'"
+                                @click="switchAuth('register')">
+                                Crear cuenta
+                            </button>
+                        </div>
+
+                        <form id="auth-form-panel" class="mt-6 space-y-5"
+                            :aria-busy="authLoading"
+                            @submit.prevent="submitAuth">
+
+                            <div v-if="authMode === 'register'">
+                                <label for="full_name" class="field-label">Nombre completo</label>
+                                <div class="input-shell">
+                                    <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M20 21a8 8 0 0 0-16 0" />
+                                        <circle cx="12" cy="7" r="4" />
+                                    </svg>
+                                    <input id="full_name" v-model.trim="authForm.full_name" type="text" maxlength="100"
+                                        autocomplete="name" class="field" placeholder="Ana Pérez">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="email" class="field-label">Email</label>
+                                <div class="input-shell">
+                                    <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="3" y="5" width="18" height="14" rx="2" />
+                                        <path d="m3 7 9 6 9-6" />
+                                    </svg>
+                                    <input id="email" v-model.trim="authForm.email" type="email" required
+                                        autocomplete="email" class="field" placeholder="ana@empresa.com">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="password" class="field-label">Contraseña</label>
+                                <div class="input-shell">
+                                    <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="4" y="10" width="16" height="10" rx="2" />
+                                        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                                    </svg>
+                                    <input id="password" v-model="authForm.password" :type="showPassword ? 'text' : 'password'"
+                                        required :minlength="authMode === 'register' ? 8 : null"
+                                        :autocomplete="authMode === 'login' ? 'current-password' : 'new-password'"
+                                        class="field pr-12" placeholder="••••••••">
+                                    <button type="button" class="input-action" @click="togglePassword"
+                                        :aria-label="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                                        :aria-pressed="showPassword">
+                                        <svg v-if="!showPassword" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                            stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                                            <circle cx="12" cy="12" r="3" />
+                                        </svg>
+                                        <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                            stroke-linejoin="round" aria-hidden="true">
+                                            <path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                                            <path d="M9.9 5.2A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.8 17.8 0 0 1-4.2 4.7M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a10.4 10.4 0 0 0 4.1-.8" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <p v-if="authMode === 'register'" class="mt-2 text-xs text-slate-400">Mínimo 8 caracteres.</p>
+                            </div>
+
+                            <div v-if="authError" class="alert alert-error" role="alert" aria-live="assertive">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                                    <path d="M12 9v4M12 17h.01" />
+                                </svg>
+                                <span>{{ authError }}</span>
+                            </div>
+
+                            <button type="submit" :disabled="authLoading" class="btn btn-primary w-full">
+                                <span v-if="authLoading" class="spinner" aria-hidden="true"></span>
+                                <span>{{ authLoading ? 'Procesando…' : (authMode === 'login' ? 'Entrar al panel' : 'Crear cuenta') }}</span>
+                            </button>
+                        </form>
+
+                        <p class="mt-6 border-t border-white/5 pt-5 text-center text-xs leading-relaxed text-slate-400">
+                            El primer usuario registrado obtiene rol <span class="font-mono text-slate-300">admin</span>.
                         </p>
                     </div>
-
-                    <div v-if="authError" class="p-3 bg-red-50 text-red-700 rounded-lg text-sm">
-                        ⚠️ {{ authError }}
-                    </div>
-
-                    <button type="submit" :disabled="authLoading"
-                        class="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold py-3 rounded-lg transition">
-                        {{ authLoading ? 'Procesando…' : (authMode === 'login' ? 'Entrar' : 'Crear cuenta') }}
-                    </button>
-                </form>
-
-                <p class="text-xs text-slate-400 mt-6 text-center">
-                    El primer usuario registrado obtiene rol <strong>admin</strong>.
-                </p>
-            </div>
-        </div>
+                </div>
+            </section>
+        </main>
 
         <!-- ================= APLICACIÓN ================= -->
         <div v-else>
-            <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 header-anim opacity-0">
-                <div>
-                    <h1 class="text-3xl font-bold text-slate-800">Auditoría de Gastos Inteligente</h1>
-                    <p class="text-slate-500 text-sm mt-1 flex items-center gap-2">
-                        <span>{{ user && (user.full_name || user.email) }}</span>
-                        <span :class="['px-2 py-0.5 rounded text-xs font-bold uppercase', roleBadgeClass()]">
-                            {{ user ? user.role : '' }}
+            <header class="border-b border-white/5 bg-[rgba(2,6,23,.72)] backdrop-blur-xl">
+                <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+                    <a href="/" class="brand">
+                        <span class="brand-mark" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M7 3h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2Z" />
+                                <path d="M9 8h6M9 12h6M9 16h3" />
+                            </svg>
                         </span>
-                    </p>
+                        <span class="sr-only sm:not-sr-only sm:block">
+                            <span class="brand-name">Expense<span>Auditor</span></span>
+                            <span class="brand-sub">Financial audit console</span>
+                        </span>
+                    </a>
+
+                    <div class="flex items-center gap-2 sm:gap-3">
+                        <div class="hidden items-center gap-2 rounded-full border border-white/5 bg-white/[.03] px-3 py-1.5 text-[11px] text-slate-400 md:flex">
+                            <span class="status-dot"></span>
+                            Sistema operativo
+                        </div>
+
+                        <div class="flex items-center gap-2 rounded-xl border border-white/5 bg-white/[.03] p-1.5 pr-2.5">
+                            <span class="avatar" aria-hidden="true">{{ userInitials }}</span>
+                            <div class="hidden max-w-[11rem] sm:block">
+                                <p class="truncate text-xs font-semibold text-slate-200">{{ user && (user.full_name || user.email) }}</p>
+                                <span :class="['role-badge', roleBadgeClass()]">{{ isAdmin ? 'Admin' : 'Empleado' }}</span>
+                            </div>
+                        </div>
+
+                        <button type="button" class="btn btn-ghost btn-sm" @click="logout">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M10 17l5-5-5-5M15 12H3" />
+                                <path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" />
+                            </svg>
+                            <span class="hidden sm:inline">Salir</span>
+                            <span class="sr-only sm:hidden">Cerrar sesión</span>
+                        </button>
+                    </div>
                 </div>
-                <button @click="logout"
-                    class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-2 px-4 rounded-lg transition">
-                    Cerrar sesión
-                </button>
             </header>
 
-            <div class="bg-white p-8 rounded-2xl shadow-sm mb-8 form-anim opacity-0">
-                <div class="mb-6">
-                    <label class="block text-slate-700 text-sm font-bold mb-2">Moneda de la Factura:</label>
-                    <select v-model="currency"
-                        class="w-full p-3 border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-blue-500">
-                        <option value="COP">🇨🇴 Peso Colombiano (COP)</option>
-                        <option value="USD">🇺🇸 Dólar Americano (USD)</option>
-                        <option value="EUR">🇪🇺 Euro (EUR)</option>
-                    </select>
-                </div>
+            <main id="app-view" tabindex="-1" class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+                <section class="header-anim flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <p class="kicker">Panel de control · {{ todayLabel }}</p>
+                        <h1 class="mt-2 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Auditoría de gastos</h1>
+                        <p class="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400 sm:text-base">
+                            Sube un recibo y deja que el pipeline haga el resto: OCR, validación, normalización a COP y
+                            reporte ejecutivo.
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-primary w-full sm:w-auto" @click="downloadReport">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3v12M7 10l5 5 5-5" />
+                            <path d="M4 19v2h16v-2" />
+                        </svg>
+                        Descargar Excel
+                    </button>
+                </section>
 
-                <div @dragover.prevent="active = true" @dragleave.prevent="active = false" @drop.prevent="onDrop"
-                    :class="['drop-zone p-12 rounded-xl text-center cursor-pointer', active ? 'active' : '']"
-                    @click="$refs.fileInput.click()">
-                    <input type="file" ref="fileInput" class="hidden" @change="onFileSelect"
-                        accept="image/jpeg,image/png,image/webp">
-                    <div class="text-5xl mb-4">📄</div>
-                    <p class="text-lg font-medium">Arrastra tu recibo aquí o haz clic para buscar</p>
-                    <p class="text-sm text-slate-400 mt-1">Soporta JPG, PNG y WebP (máx. 5 MB)</p>
-                </div>
-
-                <div v-if="uploading" class="mt-4 p-4 bg-blue-50 text-blue-700 rounded-lg animate-pulse">
-                    Procesando imagen y detectando fraude...
-                </div>
-
-                <div v-if="errorMessage" class="mt-4 p-4 bg-red-50 text-red-700 rounded-lg">
-                    ⚠️ {{ errorMessage }}
-                </div>
-
-                <p v-if="isAdmin" class="text-xs text-slate-400 mt-4">
-                    Como administrador ves los gastos de todos los usuarios.
+                <p class="sr-only" role="status" aria-atomic="true">
+                    {{ summary.count }} recibos, {{ summary.approved }} aprobados, {{ summary.pending }} pendientes.
                 </p>
-            </div>
 
-            <div class="flex justify-between items-center mb-4 list-anim opacity-0">
-                <h2 class="text-xl font-bold text-slate-700">Historial de Auditoría</h2>
+                <section class="summary-anim mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen de auditoría">
+                    <article class="panel metric-card p-5">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="kicker">Total auditado</p>
+                            <span class="text-[var(--color-accent)]" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                                </svg>
+                            </span>
+                        </div>
+                        <p class="metric-value mt-3">$ {{ formatMoney(summary.total) }}</p>
+                        <p class="mt-1 text-xs text-slate-400">COP normalizado</p>
+                    </article>
 
-                <button @click="downloadReport"
-                    class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg inline-flex items-center transition">
-                    <span class="mr-2">📊</span>
-                    Descargar Excel
-                </button>
-            </div>
+                    <article class="panel metric-card p-5">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="kicker">Recibos</p>
+                            <span class="text-slate-400" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M7 3h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2Z" />
+                                    <path d="M9 8h6M9 12h6M9 16h3" />
+                                </svg>
+                            </span>
+                        </div>
+                        <p class="metric-value mt-3">{{ summary.count }}</p>
+                        <p class="mt-1 text-xs text-slate-400">{{ summary.approvedPct }}% aprobados</p>
+                    </article>
 
-            <div class="bg-white rounded-2xl shadow-sm overflow-x-auto list-anim opacity-0">
-                <table class="w-full text-left">
-                    <thead class="bg-slate-800 text-white">
-                        <tr>
-                            <th class="p-4">ID</th>
-                            <th v-if="isAdmin" class="p-4">Usuario</th>
-                            <th class="p-4">Comercio</th>
-                            <th class="p-4">Monto (Original)</th>
-                            <th class="p-4">Monto (COP)</th>
-                            <th class="p-4">Confianza</th>
-                            <th class="p-4">Estado</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="exp in expenses" :key="exp.id"
-                            class="border-b border-slate-100 hover:bg-slate-50 transition">
-                            <td class="p-4 font-mono text-xs">#{{ exp.id }}</td>
-                            <td v-if="isAdmin" class="p-4 text-sm text-slate-600">
-                                {{ exp.owner_email || '—' }}
-                            </td>
-                            <td class="p-4 font-semibold" :title="exp.rejection_reason || ''">
-                                {{ exp.extracted_merchant || 'Procesando...' }}
-                            </td>
-                            <td class="p-4 text-slate-600">
-                                {{ exp.original_amount ? formatMoney(exp.original_amount) : '---' }}
-                                {{ exp.original_currency }}
-                            </td>
-                            <td class="p-4 font-bold text-blue-600">
-                                {{ exp.converted_amount_cop ? '$ ' + formatMoney(exp.converted_amount_cop) : '---' }}
-                            </td>
-                            <td class="p-4 text-slate-500 text-sm">
-                                {{ exp.confidence_score ? Math.round(exp.confidence_score * 100) + '%' : '---' }}
-                            </td>
-                            <td class="p-4">
-                                <span :class="['px-2 py-1 rounded text-xs font-bold uppercase', statusClass(exp.status)]">
-                                    {{ exp.status }}
+                    <article class="panel metric-card p-5">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="kicker">En revisión</p>
+                            <span class="text-amber-400" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="9" />
+                                    <path d="M12 7v5l3 2" />
+                                </svg>
+                            </span>
+                        </div>
+                        <p class="metric-value mt-3">{{ summary.pending }}</p>
+                        <p class="mt-1 text-xs text-slate-400">Processing + revisión manual</p>
+                    </article>
+
+                    <article class="panel metric-card p-5">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="kicker">Fallidos</p>
+                            <span class="text-red-400" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="9" />
+                                    <path d="M12 8v5M12 16h.01" />
+                                </svg>
+                            </span>
+                        </div>
+                        <p class="metric-value mt-3">{{ summary.failed }}</p>
+                        <p class="mt-1 text-xs text-slate-400">Requieren atención</p>
+                    </article>
+                </section>
+
+                <section class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
+                    <div class="panel form-anim p-5 sm:p-7">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <p class="kicker">Nueva auditoría</p>
+                                <h2 class="mt-1.5 text-xl font-semibold tracking-[-0.03em]">Sube un recibo</h2>
+                            </div>
+                            <span class="stack-chip">OCR · Tesseract</span>
+                        </div>
+
+                        <div class="mt-6 max-w-xs">
+                            <label for="currency" class="field-label">Moneda de la factura</label>
+                            <select id="currency" v-model="currency" class="field">
+                                <option value="COP">COP · Peso colombiano</option>
+                                <option value="USD">USD · Dólar americano</option>
+                                <option value="EUR">EUR · Euro</option>
+                            </select>
+                        </div>
+
+                        <div class="mt-4">
+                            <input ref="fileInput" type="file" tabindex="-1" class="sr-only"
+                                aria-label="Seleccionar recibo para auditar"
+                                accept="image/jpeg,image/png,image/webp" @change="onFileSelect">
+                            <button type="button" class="dropzone" :class="{ 'dropzone-active': active }"
+                                aria-describedby="upload-help" @click="openFilePicker"
+                                @dragover.prevent="active = true" @dragleave.prevent="active = false"
+                                @drop.prevent="onDrop">
+                                <span class="dropzone-icon" aria-hidden="true">
+                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M12 16V4M7 9l5-5 5 5" />
+                                        <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+                                    </svg>
                                 </span>
-                            </td>
-                        </tr>
-                        <tr v-if="expenses.length === 0">
-                            <td :colspan="isAdmin ? 7 : 6" class="p-8 text-center text-slate-400">
-                                Todavía no hay gastos registrados.
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                                <span class="text-base font-semibold">Arrastra tu recibo aquí</span>
+                                <span class="text-sm text-slate-400">o haz clic para seleccionar</span>
+                                <span id="upload-help" class="mt-2 font-mono text-[11px] text-slate-400">JPG, PNG o WebP · máx. 5 MB</span>
+                            </button>
+                        </div>
+
+                        <div v-if="uploading" class="alert alert-info mt-4" role="status" aria-live="polite">
+                            <span class="spinner" aria-hidden="true"></span>
+                            <span>Procesando imagen y detectando fraude…</span>
+                        </div>
+
+                        <div v-if="errorMessage" class="alert alert-error mt-4" role="alert" aria-live="assertive">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+                                <path d="M12 9v4M12 17h.01" />
+                            </svg>
+                            <span>{{ errorMessage }}</span>
+                        </div>
+
+                        <p v-if="isAdmin" class="mt-4 text-xs leading-relaxed text-slate-400">
+                            Como administrador ves los gastos de todos los usuarios.
+                        </p>
+                    </div>
+
+                    <aside class="panel form-anim p-5 sm:p-7">
+                        <p class="kicker">Pipeline</p>
+                        <h2 class="mt-1.5 text-xl font-semibold tracking-[-0.03em]">De imagen a reporte</h2>
+
+                        <ol class="mt-6 space-y-5">
+                            <li class="flex gap-3">
+                                <span class="step-index">01</span>
+                                <div>
+                                    <p class="text-sm font-semibold">Subida segura</p>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-400">Valida formato y tamaño antes de encolar el recibo.</p>
+                                </div>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="step-index">02</span>
+                                <div>
+                                    <p class="text-sm font-semibold">OCR contextual</p>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-400">Extrae comercio y total con Tesseract en español e inglés.</p>
+                                </div>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="step-index">03</span>
+                                <div>
+                                    <p class="text-sm font-semibold">Auditoría anti-fraude</p>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-400">Detecta duplicados por huella SHA-256 y calcula confianza real.</p>
+                                </div>
+                            </li>
+                            <li class="flex gap-3">
+                                <span class="step-index">04</span>
+                                <div>
+                                    <p class="text-sm font-semibold">Reporte ejecutivo</p>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-400">Normaliza a COP y exporta un Excel listo para contabilidad.</p>
+                                </div>
+                            </li>
+                        </ol>
+
+                        <div class="mt-7 border-t border-white/5 pt-5">
+                            <p class="kicker">Stack del proyecto</p>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <span class="stack-chip">FastAPI</span>
+                                <span class="stack-chip">Vue 3</span>
+                                <span class="stack-chip">PostgreSQL</span>
+                                <span class="stack-chip">Redis + ARQ</span>
+                                <span class="stack-chip">Tesseract</span>
+                                <span class="stack-chip">Docker</span>
+                            </div>
+                        </div>
+                    </aside>
+                </section>
+
+                <section class="mt-8">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            <p class="kicker">Historial</p>
+                            <h2 class="mt-1.5 text-2xl font-semibold tracking-[-0.03em]">Recibos auditados</h2>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs text-slate-400">
+                            <span :class="['status-dot', summary.pending > 0 ? 'status-dot-warn' : '']"></span>
+                            {{ summary.pending > 0 ? 'Procesando recibos…' : 'Historial al día' }}
+                            <button type="button" class="btn btn-secondary btn-sm ml-1" @click="fetchExpenses"
+                                aria-label="Actualizar historial">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="panel list-anim mt-4 overflow-hidden">
+                        <div class="divide-y divide-white/5 md:hidden">
+                            <article v-for="exp in expenses" :key="'mobile-' + exp.id" class="p-4">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm font-semibold text-slate-100">{{ exp.extracted_merchant || 'Procesando…' }}</p>
+                                        <p class="mt-1 truncate font-mono text-[10px] uppercase tracking-wider text-slate-400">
+                                            #{{ exp.id }}
+                                            <span v-if="isAdmin"> · {{ exp.owner_email || '—' }}</span>
+                                        </p>
+                                    </div>
+                                    <span :class="['status-badge', statusClass(exp.status)]">{{ statusLabel(exp.status) }}</span>
+                                </div>
+                                <div class="mt-3 flex items-end justify-between gap-3">
+                                    <div>
+                                        <p v-if="exp.converted_amount_cop" class="font-mono text-base font-semibold text-[var(--color-accent)]">$ {{ formatMoney(exp.converted_amount_cop) }}</p>
+                                        <p v-else class="text-sm text-slate-400">—</p>
+                                        <p v-if="exp.original_amount" class="mt-1 font-mono text-[10px] text-slate-400">
+                                            {{ formatMoney(exp.original_amount) }} {{ exp.original_currency }}
+                                        </p>
+                                    </div>
+                                    <div v-if="exp.confidence_score" class="confidence">
+                                        <span class="confidence-track" aria-hidden="true">
+                                            <span class="confidence-fill" :style="{ width: Math.round(exp.confidence_score * 100) + '%' }"></span>
+                                        </span>
+                                        <span class="font-mono text-xs text-slate-400">{{ Math.round(exp.confidence_score * 100) }}%</span>
+                                    </div>
+                                    <span v-else class="text-xs text-slate-400">Sin confianza</span>
+                                </div>
+                                <p v-if="exp.rejection_reason" class="mt-2 text-xs text-red-300/80">{{ exp.rejection_reason }}</p>
+                            </article>
+
+                            <div v-if="expenses.length === 0" class="flex flex-col items-center justify-center px-6 py-16 text-center">
+                                <span class="grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-white/[.03] text-slate-400">
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M7 3h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2Z" />
+                                        <path d="M9 8h6M9 12h6M9 16h3" />
+                                    </svg>
+                                </span>
+                                <p class="mt-4 text-sm font-semibold text-slate-300">Todavía no hay gastos registrados</p>
+                                <p class="mt-1 max-w-sm text-sm leading-relaxed text-slate-400">
+                                    Sube tu primer recibo para ver la extracción OCR, la confianza y el estado de auditoría.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="hidden overflow-x-auto overscroll-x-contain md:block">
+                            <table class="data-table w-full table-fixed" aria-describedby="expenses-caption">
+                                <caption id="expenses-caption" class="sr-only">
+                                    Historial de gastos auditados con comercio, montos, confianza y estado.
+                                </caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col" class="hidden w-[4.5rem] px-4 py-3 text-left lg:table-cell">ID</th>
+                                        <th v-if="isAdmin" scope="col" class="hidden w-[9rem] px-4 py-3 text-left md:table-cell xl:w-[12rem]">Usuario</th>
+                                        <th scope="col" class="px-4 py-3 text-left">Comercio</th>
+                                        <th scope="col" class="hidden w-[9rem] px-4 py-3 text-right xl:table-cell">Monto original</th>
+                                        <th scope="col" class="w-[6.5rem] px-4 py-3 text-right">Monto COP</th>
+                                        <th scope="col" class="hidden w-[7rem] px-4 py-3 text-left sm:table-cell">Confianza</th>
+                                        <th scope="col" class="w-[9.5rem] px-4 py-3 text-left">Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="exp in expenses" :key="exp.id" tabindex="0">
+                                        <td class="hidden whitespace-nowrap px-4 py-4 font-mono text-xs text-slate-400 lg:table-cell">#{{ exp.id }}</td>
+                                        <td v-if="isAdmin" class="hidden max-w-[13rem] px-4 py-4 text-sm text-slate-400 md:table-cell">
+                                            <span class="block truncate" :title="exp.owner_email || ''">{{ exp.owner_email || '—' }}</span>
+                                        </td>
+                                        <td class="max-w-[16rem] px-4 py-4">
+                                            <span class="block truncate text-sm font-semibold text-slate-100"
+                                                :title="exp.extracted_merchant || ''">{{ exp.extracted_merchant || 'Procesando…' }}</span>
+                                            <span v-if="exp.rejection_reason" class="mt-1 block truncate text-xs text-red-300/80"
+                                                :title="exp.rejection_reason">{{ exp.rejection_reason }}</span>
+                                        </td>
+                                        <td class="hidden whitespace-nowrap px-4 py-4 text-right text-sm text-slate-400 xl:table-cell">
+                                            <span v-if="exp.original_amount" class="font-mono">{{ formatMoney(exp.original_amount) }}</span>
+                                            <span v-else>—</span>
+                                            <span class="ml-1 font-mono text-[10px] uppercase text-slate-400">{{ exp.original_currency }}</span>
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-4 text-right">
+                                            <span v-if="exp.converted_amount_cop"
+                                                class="font-mono text-sm font-semibold text-[var(--color-accent)]">$ {{ formatMoney(exp.converted_amount_cop) }}</span>
+                                            <span v-else class="text-sm text-slate-400">—</span>
+                                        </td>
+                                        <td class="hidden whitespace-nowrap px-4 py-4 sm:table-cell">
+                                            <div v-if="exp.confidence_score" class="confidence">
+                                                <span class="confidence-track" aria-hidden="true">
+                                                    <span class="confidence-fill"
+                                                        :style="{ width: Math.round(exp.confidence_score * 100) + '%' }"></span>
+                                                </span>
+                                                <span class="font-mono text-xs text-slate-400">{{ Math.round(exp.confidence_score * 100) }}%</span>
+                                            </div>
+                                            <span v-else class="text-sm text-slate-400">—</span>
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-4">
+                                            <span :class="['status-badge', statusClass(exp.status)]">{{ statusLabel(exp.status) }}</span>
+                                        </td>
+                                    </tr>
+
+                                    <tr v-if="expenses.length === 0">
+                                        <td :colspan="isAdmin ? 7 : 6" class="p-0">
+                                            <div class="flex flex-col items-center justify-center px-6 py-16 text-center">
+                                                <span class="grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-white/[.03] text-slate-400">
+                                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+                                                        stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                                        stroke-linejoin="round" aria-hidden="true">
+                                                        <path d="M7 3h10a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V5a2 2 0 0 1 2-2Z" />
+                                                        <path d="M9 8h6M9 12h6M9 16h3" />
+                                                    </svg>
+                                                </span>
+                                                <p class="mt-4 text-sm font-semibold text-slate-300">Todavía no hay gastos registrados</p>
+                                                <p class="mt-1 max-w-sm text-sm leading-relaxed text-slate-400">
+                                                    Sube tu primer recibo para ver la extracción OCR, la confianza y el estado de auditoría.
+                                                </p>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <footer class="mt-10 flex flex-col gap-2 border-t border-white/5 pt-5 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+                    <p>ExpenseAuditor · Jhon Emmir Cundumi</p>
+                    <p class="font-mono">FastAPI · Vue 3 · PostgreSQL · Redis + ARQ</p>
+                </footer>
+            </main>
         </div>
     </div>
 

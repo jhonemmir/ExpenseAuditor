@@ -5,6 +5,7 @@ const API_BASE = "";
 const TOKEN_KEY = "expense_auditor_token";
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 createApp({
     setup() {
@@ -16,6 +17,7 @@ createApp({
         const authForm = ref({ email: "", full_name: "", password: "" });
         const authError = ref("");
         const authLoading = ref(false);
+        const showPassword = ref(false);
         const isAdmin = computed(() => !!user.value && user.value.role === "admin");
 
         // ---------- Gastos ----------
@@ -24,7 +26,51 @@ createApp({
         const uploading = ref(false);
         const currency = ref("COP");
         const errorMessage = ref("");
+        const fileInput = ref(null);
         let pollTimer = null;
+
+        // ---------- Presentación ----------
+        const todayLabel = computed(() => {
+            const formatted = new Date().toLocaleDateString("es-CO", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+            });
+            return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+        });
+
+        const userInitials = computed(() => {
+            const name = user.value?.full_name || user.value?.email || "?";
+            return name
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((part) => part[0])
+                .join("")
+                .toUpperCase();
+        });
+
+        const summary = computed(() => {
+            const items = expenses.value;
+            const total = items.reduce(
+                (acc, item) => acc + (Number(item.converted_amount_cop) || 0),
+                0
+            );
+            const approved = items.filter((item) => item.status === "approved").length;
+            const pending = items.filter(
+                (item) => item.status === "processing" || item.status === "manual_review"
+            ).length;
+            const failed = items.filter((item) => item.status === "failed").length;
+
+            return {
+                total,
+                count: items.length,
+                approved,
+                pending,
+                failed,
+                approvedPct: items.length ? Math.round((approved / items.length) * 100) : 0,
+            };
+        });
 
         const authHeaders = () =>
             token.value ? { Authorization: `Bearer ${token.value}` } : {};
@@ -37,11 +83,70 @@ createApp({
             localStorage.removeItem(TOKEN_KEY);
         };
 
+        const canAnimate = () =>
+            !REDUCED_MOTION.matches && typeof gsap !== "undefined";
+
+        const animateAuth = () => {
+            if (!canAnimate() || !document.querySelector(".auth-anim")) return;
+            gsap.from(".auth-anim", {
+                y: 14,
+                duration: 0.6,
+                stagger: 0.08,
+                ease: "power2.out",
+                clearProps: "transform,opacity",
+            });
+        };
+
+        const animateApp = () => {
+            if (!canAnimate()) return;
+
+            if (document.querySelector(".header-anim")) {
+                gsap.from(".header-anim", {
+                    y: 14,
+                    duration: 0.55,
+                    ease: "power2.out",
+                    clearProps: "transform,opacity",
+                });
+            }
+
+            if (document.querySelector(".summary-anim")) {
+                gsap.from(".summary-anim", {
+                    y: 12,
+                    duration: 0.55,
+                    delay: 0.08,
+                    stagger: 0.06,
+                    ease: "power2.out",
+                    clearProps: "transform,opacity",
+                });
+            }
+
+            if (document.querySelector(".form-anim")) {
+                gsap.from(".form-anim", {
+                    y: 16,
+                    duration: 0.6,
+                    delay: 0.16,
+                    stagger: 0.08,
+                    ease: "power2.out",
+                    clearProps: "transform,opacity",
+                });
+            }
+
+            if (document.querySelector(".list-anim")) {
+                gsap.from(".list-anim", {
+                    y: 16,
+                    duration: 0.6,
+                    delay: 0.24,
+                    ease: "power2.out",
+                    clearProps: "transform,opacity",
+                });
+            }
+        };
+
         const handleUnauthorized = async () => {
             clearSession();
             authError.value = "Tu sesión expiró. Inicia sesión de nuevo.";
             await nextTick();
-            gsap.to(".auth-anim", { opacity: 1, y: 0, duration: 0.6 });
+            animateAuth();
         };
 
         const logout = async () => {
@@ -49,18 +154,20 @@ createApp({
             authMode.value = "login";
             authError.value = "";
             authForm.value.password = "";
+            showPassword.value = false;
             await nextTick();
-            gsap.fromTo(
-                ".auth-anim",
-                { opacity: 0, y: 12 },
-                { opacity: 1, y: 0, duration: 0.6, stagger: 0.1 }
-            );
+            animateAuth();
         };
 
         const switchAuth = (mode) => {
             authMode.value = mode;
             authError.value = "";
             authForm.value.password = "";
+            showPassword.value = false;
+        };
+
+        const togglePassword = () => {
+            showPassword.value = !showPassword.value;
         };
 
         const formatError = (data) => {
@@ -150,6 +257,7 @@ createApp({
                 user.value = data.user;
                 localStorage.setItem(TOKEN_KEY, token.value);
                 authForm.value.password = "";
+                showPassword.value = false;
 
                 await fetchExpenses();
                 if (expenses.value.some((e) => e.status === "processing")) {
@@ -176,6 +284,10 @@ createApp({
                 return "El archivo supera el límite de 5 MB.";
             }
             return "";
+        };
+
+        const openFilePicker = () => {
+            fileInput.value?.click();
         };
 
         const onFileSelect = (e) => {
@@ -270,35 +382,31 @@ createApp({
             }
         };
 
-        // ---------- Presentación ----------
+        // ---------- Formato ----------
         const formatMoney = (value) => {
             if (value === null || value === undefined || value === "") return "---";
-            return Number(value).toLocaleString("es-CO");
+            const number = Number(value);
+            if (Number.isNaN(number)) return "---";
+            return number.toLocaleString("es-CO", { maximumFractionDigits: 2 });
+        };
+
+        const statusLabel = (s) => {
+            if (s === "approved") return "Aprobado";
+            if (s === "processing") return "Procesando";
+            if (s === "manual_review") return "Revisión manual";
+            if (s === "failed") return "Fallido";
+            return "Desconocido";
         };
 
         const statusClass = (s) => {
-            if (s === "approved") return "bg-green-100 text-green-700";
-            if (s === "processing") return "bg-yellow-100 text-yellow-700";
-            if (s === "manual_review") return "bg-orange-100 text-orange-700";
-            return "bg-red-100 text-red-700";
+            if (s === "approved") return "status-approved";
+            if (s === "processing") return "status-processing";
+            if (s === "manual_review") return "status-review";
+            if (s === "failed") return "status-failed";
+            return "status-neutral";
         };
 
-        const roleBadgeClass = () =>
-            isAdmin.value
-                ? "bg-purple-100 text-purple-700"
-                : "bg-slate-100 text-slate-600";
-
-        const animateApp = () => {
-            gsap.to(".header-anim", { opacity: 1, y: 0, duration: 0.7 });
-            gsap.to(".form-anim", { opacity: 1, y: 0, duration: 0.7, delay: 0.1 });
-            gsap.to(".list-anim", {
-                opacity: 1,
-                y: 0,
-                duration: 0.7,
-                delay: 0.2,
-                stagger: 0.05,
-            });
-        };
+        const roleBadgeClass = () => (isAdmin.value ? "role-admin" : "role-employee");
 
         onMounted(async () => {
             const stored = localStorage.getItem(TOKEN_KEY);
@@ -321,11 +429,7 @@ createApp({
                     pollWhileProcessing();
                 }
             } else {
-                gsap.fromTo(
-                    ".auth-anim",
-                    { opacity: 0, y: 12 },
-                    { opacity: 1, y: 0, duration: 0.6, stagger: 0.1 }
-                );
+                animateAuth();
             }
         });
 
@@ -339,20 +443,29 @@ createApp({
             authForm,
             authError,
             authLoading,
+            showPassword,
             isAdmin,
             expenses,
             active,
             uploading,
             currency,
             errorMessage,
+            fileInput,
+            todayLabel,
+            userInitials,
+            summary,
             switchAuth,
+            togglePassword,
             submitAuth,
             logout,
             onFileSelect,
             onDrop,
+            openFilePicker,
             statusClass,
+            statusLabel,
             roleBadgeClass,
             downloadReport,
+            fetchExpenses,
             formatMoney,
         };
     },

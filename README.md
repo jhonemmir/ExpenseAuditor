@@ -14,9 +14,9 @@ Sistema **Full Stack** para automatizar la auditoría de gastos corporativos: su
 El procesamiento se encola en **Redis** y lo consume un **worker ARQ** independiente, con reintentos y backoff; el frontend hace *polling* hasta que el recibo queda auditado.
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Demo: login, dashboard con recibos auditados y reporte Excel" width="900">
+  <img src="docs/demo.gif" alt="Demo: login, dashboard, subida de recibo y auditoría en tiempo real" width="900">
 </p>
-<p align="center"><em>Login, auditoría de recibos y descarga de reportes en tiempo real.</em></p>
+<p align="center"><em>Login, subida de un recibo y auditoría en tiempo real.</em></p>
 
 ## 🚀 Características
 
